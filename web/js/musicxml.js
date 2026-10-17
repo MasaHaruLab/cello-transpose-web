@@ -305,6 +305,72 @@ export function setAllClefs(doc, sign = 'F', line = 4) {
   }
 }
 
+// Staff position (diatonic steps) of the bottom line for each clef.
+const CLEF_BOTTOM_LINE = {
+  F4: { step: 'G', octave: 2 },
+  C4: { step: 'D', octave: 3 },
+  C3: { step: 'F', octave: 3 },
+  G2: { step: 'E', octave: 4 },
+};
+const CLEF_SWITCH_COST = 6;
+
+// Ledger lines needed by a pitch on a given clef; squared so far-off notes weigh more.
+function ledgerCost(p, clefId) {
+  const pos = absDia(p) - absDia(CLEF_BOTTOM_LINE[clefId]);
+  const ledgers = pos > 8 ? Math.floor((pos - 8) / 2) : pos < 0 ? Math.floor(-pos / 2) : 0;
+  return ledgers * ledgers;
+}
+
+// Assign bass clef by default and `upper` (e.g. 'C4' tenor) to high passages, choosing
+// per measure the clef sequence with the fewest ledger lines plus a cost per clef change.
+export function autoClefs(doc, upper = 'C4') {
+  const options = ['F4', upper];
+  for (const part of parts(doc)) {
+    for (const clef of all(part, 'clef')) {
+      const attrs = clef.parentNode;
+      remove(clef);
+      if (children(attrs).length === 0) remove(attrs);
+    }
+    const measures = children(part, 'measure');
+    if (measures.length === 0) continue;
+    const costs = measures.map((m) => {
+      const pitches = all(m, 'pitch').map(readPitch);
+      return options.map((c) => pitches.reduce((sum, p) => sum + ledgerCost(p, c), 0));
+    });
+    // Viterbi over measures; start on bass clef unless the music begins high.
+    let best = options.map((_, i) => ({ cost: costs[0][i] + (i ? 1 : 0), path: [i] }));
+    for (let k = 1; k < measures.length; k++) {
+      best = options.map((_, i) => {
+        const from = best.map((b, j) => ({ cost: b.cost + (i === j ? 0 : CLEF_SWITCH_COST), path: b.path }))
+          .reduce((a, b) => (b.cost < a.cost ? b : a));
+        return { cost: from.cost + costs[k][i], path: [...from.path, i] };
+      });
+    }
+    const path = best.reduce((a, b) => (b.cost < a.cost ? b : a)).path;
+    path.forEach((choice, k) => {
+      if (k > 0 && path[k - 1] === choice) return;
+      const id = options[choice];
+      const clef = doc.createElement('clef');
+      setText(clef, 'sign', id[0]);
+      setText(clef, 'line', id.slice(1));
+      insertOrdered(measureAttributes(measures[k]), clef, ['staff-details', 'transpose', 'for-part', 'directive', 'measure-style']);
+    });
+  }
+}
+
+// The <attributes> at the start of a measure, created if missing.
+function measureAttributes(measure) {
+  for (const el of children(measure)) {
+    if (el.nodeName === 'attributes') return el;
+    if (el.nodeName !== 'print') break;
+  }
+  const attrs = measure.ownerDocument.createElement('attributes');
+  let anchor = measure.firstChild;
+  while (anchor && (anchor.nodeType !== 1 || anchor.nodeName === 'print')) anchor = anchor.nextSibling;
+  measure.insertBefore(attrs, anchor);
+  return attrs;
+}
+
 // Remove fingerings and string indications, which are meaningless after transposition.
 export function removeFingerings(doc) {
   for (const name of ['fingering', 'string']) all(doc, name).forEach(remove);
@@ -653,9 +719,10 @@ export function hidePartNames(doc) {
 }
 
 // Full pipeline used by the result view.
-export function buildCelloVersion(doc, { interval, octaves, dropFingerings }) {
+export function buildCelloVersion(doc, { interval, octaves, dropFingerings, upperClef = 'C4' }) {
   transposeDown(doc, { diatonic: interval.diatonic, chromatic: interval.chromatic, octaves });
-  setAllClefs(doc, 'F', 4);
+  if (upperClef === 'none') setAllClefs(doc, 'F', 4);
+  else autoClefs(doc, upperClef);
   if (dropFingerings) removeFingerings(doc);
   recomputeAccidentals(doc);
   return doc;

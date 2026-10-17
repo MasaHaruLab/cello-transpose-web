@@ -35,7 +35,7 @@ test('keyAlter follows the order of sharps and flats', () => {
 
 test('down a minor third: D major -> B major with correct accidentals', () => {
   const doc = load();
-  mx.buildCelloVersion(doc, { interval: INT.m3, octaves: 0, dropFingerings: true });
+  mx.buildCelloVersion(doc, { interval: INT.m3, octaves: 0, dropFingerings: true, upperClef: 'none' });
   assert.equal(mx.firstKey(doc).fifths, 5);
   const p = pitches(doc);
   assert.deepEqual(p.slice(0, 6), ['B2', 'D♯3', 'F♯3', 'G♯3', 'A♯3', 'B3']);
@@ -186,4 +186,34 @@ test('clef fixes on one page do not leak into the next page', () => {
   const p = pitches(doc);
   assert.deepEqual(p.slice(0, 43), pitches(load()));
   assert.deepEqual(p.slice(43), raw);
+});
+
+function clefPlan(doc) {
+  return Array.from(doc.getElementsByTagName('clef')).map((c) => {
+    let m = c.parentNode;
+    while (m.nodeName !== 'measure') m = m.parentNode;
+    return `${m.getAttribute('number')}:${mx.text(c, 'sign')}${mx.text(c, 'line')}`;
+  });
+}
+
+test('high passages switch to tenor clef and back, without changing pitches', () => {
+  const doc = load();
+  mx.buildCelloVersion(doc, { interval: INT.m3, octaves: 0, dropFingerings: true });
+  // measures 9-12 (originally the tenor-clef passage) stay high after a minor third down
+  assert.deepEqual(clefPlan(doc), ['1:F4', '9:C4', '13:F4']);
+  const ref = load();
+  mx.buildCelloVersion(ref, { interval: INT.m3, octaves: 0, dropFingerings: true, upperClef: 'none' });
+  assert.deepEqual(pitches(doc), pitches(ref));
+});
+
+test('upper clef choice: alto and treble; low music stays in bass clef', () => {
+  let doc = load();
+  mx.buildCelloVersion(doc, { interval: INT.m3, octaves: 0, dropFingerings: true, upperClef: 'C3' });
+  assert.ok(clefPlan(doc).includes('9:C3'));
+  doc = load();
+  mx.buildCelloVersion(doc, { interval: INT.m3, octaves: 0, dropFingerings: true, upperClef: 'G2' });
+  assert.equal(clefPlan(doc)[0], '1:F4');
+  doc = load();
+  mx.buildCelloVersion(doc, { interval: INT.P5, octaves: 1, dropFingerings: true });
+  assert.deepEqual(clefPlan(doc), ['1:F4']);
 });

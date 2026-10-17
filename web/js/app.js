@@ -10,7 +10,7 @@ const state = {
   xml: null, // proof-read MusicXML string (source of truth)
   undo: [],
   selectedId: null,
-  prefs: { interval: 'M2', octaves: 0, dropFingering: true, zoom: 45 },
+  prefs: { interval: 'M2', octaves: 0, dropFingering: true, upperClef: 'C4', zoom: 45 },
 };
 
 // ---------------------------------------------------------------------------
@@ -404,6 +404,7 @@ function buildResult() {
     interval: currentInterval(),
     octaves: state.prefs.octaves,
     dropFingerings: state.prefs.dropFingering,
+    upperClef: state.prefs.upperClef,
   });
   return { doc, before, after: mx.firstKey(doc) };
 }
@@ -412,8 +413,10 @@ async function renderResult() {
   if (!state.xml) return;
   const { doc, before, after } = buildResult();
   const interval = currentInterval();
+  const upperName = { C4: '次中音谱号', C3: '中音谱号', G2: '高音谱号' }[state.prefs.upperClef];
+  const clefText = upperName ? `低音谱号，高的段落自动换${upperName}` : '全部用低音谱号';
   const octaveText = state.prefs.octaves ? `再加 ${state.prefs.octaves} 个八度` : '';
-  $('result-info').innerHTML = `往下移 <b>${interval.label}</b>${octaveText} · 调号：<b>${mx.keyName(before.fifths, before.mode)}</b> → <b>${mx.keyName(after.fifths, after.mode)}</b> · 全部用低音谱号`;
+  $('result-info').innerHTML = `往下移 <b>${interval.label}</b>${octaveText} · 调号：<b>${mx.keyName(before.fifths, before.mode)}</b> → <b>${mx.keyName(after.fifths, after.mode)}</b> · ${clefText}`;
 
   const low = mx.notesBelow(doc);
   const warn = $('range-warning');
@@ -512,6 +515,8 @@ function init() {
   sel.onchange = () => { state.prefs.interval = sel.value; savePrefs(); renderResult(); };
   $('octave-select').value = String(state.prefs.octaves);
   $('octave-select').onchange = (e) => { state.prefs.octaves = Number(e.target.value); savePrefs(); renderResult(); };
+  $('clef-select').value = state.prefs.upperClef;
+  $('clef-select').onchange = (e) => { state.prefs.upperClef = e.target.value; savePrefs(); renderResult(); };
   $('drop-fingering').checked = state.prefs.dropFingering;
   $('drop-fingering').onchange = (e) => { state.prefs.dropFingering = e.target.checked; savePrefs(); renderResult(); };
   $('print-btn').onclick = printResult;
