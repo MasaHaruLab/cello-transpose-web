@@ -9,11 +9,18 @@
 1. **安装识谱软件 Audiveris**
    - 打开 <https://github.com/Audiveris/audiveris/releases>，在最新版本的 Assets 里下载 `Audiveris-<版本号>-macosx-arm64.dmg`（Apple 芯片 M1/M2/M3/M4 选 arm64）。
    - 双击 dmg，把 `Audiveris.app` 拖进「应用程序」。
-   - 第一次打开会被系统拦下（未签名软件）：到「系统设置 → 隐私与安全性」，在底部点「仍要打开」，再双击一次 Audiveris 确认打开。看到 Audiveris 窗口后就可以关掉它了，之后不需要再手动打开。
+   - 这个软件没有苹果签名，新版 macOS 会弹出只有「完成 / 移到废纸篓」的提示。**点「完成」，不要点废纸篓**，然后打开「终端」（启动台里搜“终端”），粘贴下面这行并回车（可能要求输入开机密码，输入时屏幕不显示，输完回车即可）：
+
+     ```
+     sudo xattr -dr com.apple.quarantine /Applications/Audiveris.app
+     ```
+
+     之后双击 Audiveris 就能打开了。看到 Audiveris 窗口后可以关掉它，以后不需要再手动打开。
 2. **下载本项目**
    - 在本仓库页面点 `Code → Download ZIP`，解压到任意位置（比如「文稿」文件夹）。
 3. **第一次启动**
-   - 在解压出的文件夹里**右键点击 `start.command` → 打开**（第一次需要右键打开，之后可以直接双击）。
+   - 同样会被系统拦下。在「终端」里输入 `xattr -dr com.apple.quarantine `（末尾有一个空格），再把解压出的文件夹拖进终端窗口，回车。
+   - 之后双击文件夹里的 `start.command` 就能启动。
    - 如果提示安装「命令行开发者工具」，点「安装」，装好后再打开一次 `start.command`。
    - 如果 Mac 询问「是否允许 python3 接受传入的网络连接」，点「允许」。
 
@@ -36,6 +43,8 @@
 用完后关掉 Mac 上的 `start.command` 窗口即可。
 
 ## 常见问题
+
+- **双击后提示只能「移到废纸篓」**：点「完成」，按上面安装步骤里的 `xattr` 命令处理一次即可。
 
 - **右上角圆点是红色**：Mac 上的小助手没开，或者 iPad 和 Mac 不在同一个 Wi-Fi。
 - **提示「电脑上没有找到 Audiveris」**：确认 `Audiveris.app` 在「应用程序」文件夹里。如果装在别处，可以在终端里运行 `python3 server.py --audiveris /路径/Audiveris.app/Contents/MacOS/Audiveris`。
