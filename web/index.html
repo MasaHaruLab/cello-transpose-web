@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="大提琴移调">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-180.png">
+  <title>大提琴移调</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>大提琴移调</h1>
+    <nav class="steps" id="steps">
+      <button data-view="upload" class="active">① 上传</button>
+      <button data-view="proof" disabled>② 校对</button>
+      <button data-view="result" disabled>③ 移调</button>
+    </nav>
+    <span class="status" id="server-status" title="电脑端识谱小助手状态">●</span>
+  </header>
+
+  <main>
+    <!-- Step 1: upload -->
+    <section id="view-upload" class="view active">
+      <div class="card">
+        <label class="picker" for="file-input">
+          <span class="picker-icon">＋</span>
+          <span>选择乐谱截图（可一次选多张，或选 PDF）</span>
+        </label>
+        <input id="file-input" type="file" accept="image/*,application/pdf" multiple hidden>
+        <ol id="page-list" class="page-list"></ol>
+        <div class="row">
+          <button id="recognize-btn" class="primary" disabled>开始识别</button>
+          <span id="recognize-hint" class="muted"></span>
+        </div>
+      </div>
+      <div class="card muted small" id="resume-card" hidden>
+        <p>上次校对过的谱子还在：<b id="resume-title"></b></p>
+        <div class="row">
+          <button id="resume-btn">继续上次的谱子</button>
+          <button id="discard-btn" class="ghost">删掉</button>
+        </div>
+      </div>
+      <details class="card small muted">
+        <summary>已经有 MusicXML 文件？</summary>
+        <p>可以跳过识别，直接导入 .musicxml / .xml 文件。</p>
+        <input id="xml-input" type="file" accept=".musicxml,.xml,application/xml,text/xml">
+      </details>
+    </section>
+
+    <!-- Step 2: proof-reading -->
+    <section id="view-proof" class="view">
+      <div class="toolbar">
+        <button id="toggle-images">对照原图</button>
+        <button id="undo-btn" disabled>↶ 撤销</button>
+        <span class="spacer"></span>
+        <button id="zoom-out" aria-label="缩小">A−</button>
+        <button id="zoom-in" aria-label="放大">A＋</button>
+        <button id="to-result" class="primary">去移调 →</button>
+      </div>
+      <p class="tip">点一下音符就能修改。<b>行中间换谱号</b>（尤其是次中音谱号）经常认不出来，那几小节的音会整体偏高或偏低，请重点对照原图检查。认错时，点该段的第一个音，再在下方「谱号」一栏点正确的谱号即可。</p>
+      <div class="proof-layout" id="proof-layout">
+        <div class="images-pane" id="images-pane" hidden></div>
+        <div class="score" id="proof-score"></div>
+      </div>
+    </section>
+
+    <!-- Step 3: transposed result -->
+    <section id="view-result" class="view">
+      <div class="toolbar wrap">
+        <label>往下移
+          <select id="interval-select"></select>
+        </label>
+        <label>再低
+          <select id="octave-select">
+            <option value="0">不再降</option>
+            <option value="1">1 个八度</option>
+            <option value="2">2 个八度</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="drop-fingering" checked> 去掉原谱指法</label>
+        <span class="spacer"></span>
+        <button id="print-btn" class="primary">打印 / 存成 PDF</button>
+      </div>
+      <p id="result-info" class="info"></p>
+      <p id="range-warning" class="warning" hidden></p>
+      <div class="score" id="result-score"></div>
+    </section>
+  </main>
+
+  <!-- Note editor (bottom sheet) -->
+  <div class="editor" id="editor" hidden>
+    <div class="editor-head">
+      <span id="editor-label"></span>
+      <button id="editor-close" class="ghost">完成</button>
+    </div>
+    <div class="editor-row">
+      <span class="row-label">音高</span>
+      <button data-act="up">▲ 高一级</button>
+      <button data-act="down">▼ 低一级</button>
+      <button data-act="oct-up">高八度</button>
+      <button data-act="oct-down">低八度</button>
+      <button data-act="flat">♭</button>
+      <button data-act="natural">♮</button>
+      <button data-act="sharp">♯</button>
+    </div>
+    <div class="editor-row">
+      <span class="row-label">时值</span>
+      <button data-type="whole">全音符</button>
+      <button data-type="half">二分</button>
+      <button data-type="quarter">四分</button>
+      <button data-type="eighth">八分</button>
+      <button data-type="16th">十六分</button>
+      <button data-act="dot">附点</button>
+    </div>
+    <div class="editor-row">
+      <span class="row-label">谱号</span>
+      <span class="muted small">从这个音开始改成：</span>
+      <button data-clef="F4">低音谱号</button>
+      <button data-clef="C4">次中音谱号</button>
+      <button data-clef="G2">高音谱号</button>
+    </div>
+    <div class="editor-row">
+      <span class="row-label">其他</span>
+      <button data-act="rest" id="rest-btn">变成休止符</button>
+      <button data-act="dup">复制一个</button>
+      <button data-act="delete" class="danger">删除</button>
+    </div>
+  </div>
+
+  <div id="print-area"></div>
+  <div class="loading" id="loading" hidden><div class="spinner"></div><p id="loading-text">加载中…</p></div>
+
+  <script src="vendor/verovio-toolkit-wasm.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
